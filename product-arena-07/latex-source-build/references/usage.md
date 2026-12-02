@@ -12,6 +12,7 @@ The unit of work is one task/case. Required inputs are the task, source material
 - Keep inputs unchanged, use `/app/work` for temporary/build state, and place final source plus `/app/output/result.json` under `/app/output`.
 - Read the platform-provided `environment/resources.yaml`; use its declared TeX compiler, bibliography tool, PDF renderer, fonts, and pinned runtime paths. Do not assume that a locally installed compiler has the same version.
 - `scripts/latex_audit.py` uses only the Python standard library. Invoke it with the available `python3` or `python`; it performs static checks only and needs no network access.
+- `scripts/latex_build.py` also uses only the Python standard library, but invokes the actual declared TeX engine and optional BibTeX/Biber executable through subprocesses. It does not contain or emulate a TeX engine. It writes a fresh run directory, pass-specific console logs, a JSON build report, and a final PDF only after actual subprocess success and stability checks.
 - A TeX engine and, when used by the project, BibTeX/Biber are required for an actual successful build. A PDF renderer is required for raster-page inspection. If any is absent, deliver the editable partial result and record the missing capability rather than simulating it.
 
 ## Calling sequence
@@ -20,7 +21,7 @@ The unit of work is one task/case. Required inputs are the task, source material
 2. Copy/preserve the source project in the output location and save an early editable checkpoint.
 3. Map requested changes and scientific statements to source locations; make minimal supported edits.
 4. Optionally run the static audit, inspect every finding in context, and fix confirmed defects.
-5. Build the exact output project with the required engine and bibliography sequence. Retain pass-specific logs and continue until references stabilize or a specific blocker remains.
+5. Build the exact output project with the required engine and bibliography sequence. For standard projects, use `latex_build.py` as shown below; use a task-compatible `latexmk` or explicit multi-AUX sequence when the project requires it. Retain pass-specific logs and continue until references stabilize or a specific blocker remains.
 6. Inspect the final log and rendered pages. Record actual commands, exit states, versions discovered from the runtime, source hashes, and unresolved items.
 7. Write `result.json` with all original contract fields/types, exact `case_id`, honest status, artifacts, sources, changes, build observations, and uncertainty.
 
@@ -35,11 +36,34 @@ python3 /skills/weekly-skill/scripts/latex_audit.py \
 
 Arguments are explicit: `--root` is the delivered project directory, `--main` is its entry point, and `--output` is the JSON audit report. Exit codes are 0 for a completed audit with no error-level finding, 2 for completed analysis with error-level findings, and 1 for invocation/I/O failure. Warnings alone do not produce exit 2. Always inspect the JSON; never equate exit 0 with compilation success.
 
+## Explicit build interface
+
+The standard build interface is:
+
+```bash
+python3 /skills/weekly-skill/scripts/latex_build.py \
+  --root /app/output/PROJECT \
+  --main MAIN.tex \
+  --build-dir /app/work/latex-build \
+  --report /app/work/latex-build-report.json \
+  --pdf /app/output/PROJECT.pdf \
+  --engine /actual/path/pdflatex \
+  --bibliography none
+```
+
+Use the actual executable from `resources.yaml`, not the illustrative engine path. Select exactly one of `--bibliography none`, `--bibliography bibtex`, or `--bibliography biber` from the active source and template; the tool deliberately does not guess from commented or unused files. For BibTeX/Biber, add `--bib-tool /actual/path/TOOL`. Optional `--max-passes` defaults to 5 and `--timeout` sets the per-command limit in seconds. Repeat `--engine-arg` only for task-required engine options.
+
+Each invocation creates a new random run subdirectory below `--build-dir`, mirrors source subdirectories relative to the main file for nested `\include` auxiliary files, and never reuses a previous PDF or log as current evidence. If the destination PDF already exists, it is moved into the fresh run directory with its prior hash recorded, so a failed rebuild cannot leave a stale deliverable at the formal output path. Publication uses a staged copy and atomic replacement only after command, stability, and source-integrity checks all pass. The build/report paths must be outside the source tree; the PDF destination is also kept outside the source tree to prevent accidental source overwrite. Report and PDF paths must differ. Deliver other files from the run directory as needed, using their actual recorded paths.
+
+Exit 0 means the actual TeX/BibTeX/Biber subprocesses succeeded, a new PDF was produced, references/citations had no detected unresolved or rerun request, and source files and symlink targets remained unchanged. Exit 2 means source, TeX, bibliography, unresolved-reference/citation, stabilization, or source-integrity findings. Exit 1 means invocation, unavailable tool, I/O, timeout, or another runtime failure. The report stores actual commands, working directories, durations, exit states, available version-probe output, log paths, source hashes and changes, and final PDF hash. Timeout handling kills the process group on POSIX; on other platforms only direct-child termination is guaranteed.
+
+The orchestrator automates one main job with at most one BibTeX/Biber invocation. `chapterbib`, `multibib`, multiple independent AUX files, later bibliography rerun requests, and custom build-manager logic require a manual task-specific sequence. Its log parser is diagnostic rather than a complete TeX semantic analyzer; successful subprocesses still require final-log and rendered-PDF inspection.
+
 ## Build and diagnosis method
 
 Honor the task/template engine. When available and compatible, `latexmk` can manage the engine and bibliography passes; otherwise run the explicit engine/bibliography sequence with file-line errors, nonstop interaction, and halt-on-error. Keep auxiliary files outside the final source directory when supported. Run enough final passes to resolve labels and citations, and retain logs rather than reporting only the last console line.
 
-Classify the earliest causal failure as source syntax, missing input/class/package, bibliography, encoding, font, permission, or template constraint. Inspect later errors for independent causes. After each coherent fix group, rebuild the delivered source. Missing software state, unreadable material, and insufficient scientific information are different outcomes and must not be collapsed into a generic success message.
+Classify the earliest causal failure as source syntax, missing input/class/package, bibliography, encoding, font, permission, timeout, or template constraint. Inspect later errors for independent causes. After each coherent fix group, rebuild the delivered source in a fresh run directory. Missing software state, unreadable material, and insufficient scientific information are different outcomes and must not be collapsed into a generic success message.
 
 A static audit checks common `\input`/`\include`/`\subfile` dependencies, graphics, environment pairing, duplicate labels, static references/citations, common BibTeX/Biber declarations, duplicate bibliography keys, and explicit placeholder markers. Generated keys/paths, nonstandard macros, advanced TeX conditionals, template semantics, mathematical correctness, and visual layout still require Agent inspection or compilation.
 
@@ -101,4 +125,4 @@ For missing material, state which requested fact/file is absent and deliver only
 
 Before delivery, check that the main `.tex` opens the intended template, all dependent files are present, no invented scientific/reference content was added, the final PDF and logs correspond to the delivered source, all original result fields/types are present, and every unresolved item appears in `uncertainty` with an honest status.
 
-Maintenance should keep `SKILL.md`, this interface description, and the script synchronized. After changes, rerun the synthetic positive case, a missing-reference/dependency case, an unreadable-or-missing input case, and invocation from an unrelated working directory; test the unpacked submission rather than only the development copy.
+Maintenance should keep `SKILL.md`, this interface description, and both scripts synchronized. After changes, rerun the synthetic positive case, a missing-reference/dependency case, an unreadable-or-missing input case, and invocation from an unrelated working directory; test the unpacked submission rather than only the development copy. Build-runner unit tests use explicitly synthetic subprocess doubles to verify state transitions, failure statuses, timeout handling, fresh-run isolation, and source-integrity checks; they are not real TeX compilation evidence. When a real engine is available, additionally compile minimal no-bibliography, BibTeX/Biber, and nested-include projects and inspect their PDFs.
