@@ -11,6 +11,7 @@ The unit of work is one task/case. Required inputs are the task, source material
 - Read the task's `case.json`, `task.md`, and `output_contract`; in the competition runtime these originate under `/input`.
 - Keep inputs unchanged, use `/app/work` for temporary/build state, and place final source plus `/app/output/result.json` under `/app/output`.
 - Read the platform-provided `environment/resources.yaml`; use its declared TeX compiler, bibliography tool, PDF renderer, fonts, and pinned runtime paths. Do not assume that a locally installed compiler has the same version.
+- `scripts/case_bootstrap.py` uses only the Python standard library. It stages the actual input tree without modifying it, preserves the original contract in a work plan, hashes copied files, and ranks structural TeX entry candidates. It does not generate scientific content or `result.json`.
 - `scripts/latex_audit.py` uses only the Python standard library. Invoke it with the available `python3` or `python`; it performs static checks only and needs no network access.
 - `scripts/latex_build.py` also uses only the Python standard library, but invokes the actual declared TeX engine and optional BibTeX/Biber executable through subprocesses. It does not contain or emulate a TeX engine. It writes a fresh run directory, pass-specific console logs, a JSON build report, and a final PDF only after actual subprocess success and stability checks.
 - `scripts/pdf_inspect.py` uses only the Python standard library and invokes the actual declared `pdftotext` and `pdftoppm` executables; `pdfinfo` is optional. It extracts text and renders pages but deliberately leaves visual judgment to the Agent.
@@ -19,15 +20,29 @@ The unit of work is one task/case. Required inputs are the task, source material
 
 ## Calling sequence
 
-1. Read the actual case/materials, classify the operation, and enumerate exact deliverables and all original contract fields/types.
-2. Identify the main source and dependencies, or establish a task-compatible new project when generation is requested.
-3. Copy/preserve the project in the output location and save an early editable checkpoint plus an honest partial `result.json`.
-4. Map every required element and scientific statement to source locations; generate all required content or make minimal supported edits as appropriate.
-5. Run the static audit, inspect every finding in context, and fix confirmed defects.
-6. Build the exact output project with the required engine and bibliography sequence. For standard projects, use `latex_build.py`; use a task-compatible `latexmk` or explicit multi-AUX sequence when required. Retain pass-specific logs and continue until references stabilize or a specific blocker remains.
-7. Run `pdf_inspect.py`, inspect its actual rendered pages, fix material defects, and rebuild/reinspect after changes.
-8. Write `result.json` with all original contract fields/types, exact `case_id`, honest status, artifacts, sources, changes, build observations, and uncertainty.
-9. Run `contract_audit.py`, fix every error, review warnings, and retain the final report with the delivery evidence.
+1. Run `case_bootstrap.py`, read its plan and actual materials, and verify the structural main-file choice.
+2. Classify the operation and enumerate exact deliverables and all original contract fields/types.
+3. Complete required scientific content or minimal supported edits; save an early editable checkpoint and honest partial result.
+4. Run the static audit, inspect findings in context, and fix confirmed defects.
+5. Build the exact output project with the required engine and bibliography sequence. Use `latex_build.py` for standard projects or a task-compatible `latexmk`/multi-AUX sequence when required.
+6. When declared PDF tools are available, run `pdf_inspect.py`, inspect actual rendered pages, and rebuild after material fixes.
+7. Write `result.json` with all original contract fields/types, exact `case_id`, honest status, artifacts, sources, changes, build observations, and uncertainty.
+8. When the actual contract matches its supported representations, use `contract_audit.py` as an additional structural check; otherwise perform the field/type and path checks manually.
+
+## Deterministic case staging
+
+```bash
+python3 /skills/weekly-skill/scripts/case_bootstrap.py \
+  --input-root /input \
+  --case /input/case.json \
+  --task /input/task.md \
+  --output-root /app/output \
+  --plan /app/work/case-plan.json
+```
+
+The tool copies the complete input tree to `/app/output/project`, records SHA-256/bytes for every copied file, retains the original `output_contract` in the plan, and ranks `.tex` entry candidates using document structure and task-referenced filenames. It never writes into `/input`, refuses input symlinks requiring manual resolution and a pre-existing project symlink, and refuses to overwrite a nonempty project. Exit 0 means staging/plan creation completed, even when the plan says generation is required; exit 1 means invocation, input, I/O, or safety failure.
+
+The main choice is a heuristic aid, not proof. Read the plan warnings and verify the selected entry against the task/template. The bootstrap deliberately creates neither `main.tex` nor `result.json` for a material-only case; the Agent must derive those from the evidence.
 
 From the installed competition location, the static-audit interface is:
 
@@ -88,7 +103,7 @@ Each invocation uses a fresh `run-*` child below `--output-dir`, so decreasing p
 
 Exit 0 means the required tools completed and current nonempty PNGs exist; the report status is `ready_for_visual_review`, not `success`. Exit 1 means a missing tool, invalid PDF/page count, command failure, timeout, or missing output. The Agent must inspect the listed PNGs and resolve material warnings. The script does not judge mathematical correctness, typography, or source fidelity.
 
-## Original-contract and artifact audit
+## Optional original-contract and artifact audit
 
 ```bash
 python3 /skills/weekly-skill/scripts/contract_audit.py \
@@ -162,4 +177,4 @@ For missing material, state which requested fact/file is absent and deliver only
 
 Before delivery, check that the main `.tex` opens the intended template, all dependent files are present, no invented scientific/reference content was added, the final PDF and logs correspond to the delivered source, all original result fields/types are present, and every unresolved item appears in `uncertainty` with an honest status.
 
-Maintenance should keep `SKILL.md`, this interface description, and all four scripts synchronized. After changes, rerun the synthetic positive case, a missing-reference/dependency case, an unreadable-or-missing input case, contract type/artifact failures, PDF tool failures, and invocation from an unrelated working directory; test the unpacked submission rather than only the development copy. Build-runner and PDF unit tests use explicitly synthetic subprocess doubles to verify state transitions and failure statuses; they are not real TeX compilation or Poppler rendering evidence. When the actual tools are available, additionally compile minimal no-bibliography, BibTeX/Biber, and nested-include projects and run real PDF extraction/rendering before visual inspection.
+Maintenance should keep `SKILL.md`, this interface description, and all five scripts synchronized. After changes, rerun the synthetic positive case, existing/material-only/multiple-main bootstrap cases, a missing-reference/dependency case, an unreadable-or-missing input case, contract type/artifact failures, PDF tool failures, and invocation from an unrelated working directory; test the unpacked submission rather than only the development copy. Build-runner and PDF unit tests use explicitly synthetic subprocess doubles to verify state transitions and failure statuses; they are not real TeX compilation or Poppler rendering evidence. When the actual tools are available, additionally compile minimal no-bibliography, BibTeX/Biber, and nested-include projects and run real PDF extraction/rendering before visual inspection.
