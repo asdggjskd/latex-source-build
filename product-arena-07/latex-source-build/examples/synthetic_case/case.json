@@ -1,0 +1,14 @@
+{
+  "case_id": "synthetic-source-map-001",
+  "output_contract": {
+    "case_id": "string",
+    "document": "string",
+    "findings": "array",
+    "status": "string",
+    "artifacts": "array",
+    "sources": "array",
+    "changes": "array",
+    "build": "object",
+    "uncertainty": "array"
+  }
+}

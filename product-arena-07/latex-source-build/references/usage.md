@@ -127,6 +127,25 @@ Exit 0 means no structural error, possibly with warnings requiring review. Exit 
 
 `artifacts` paths are relative to `/app/output` and identify source, dependencies, PDF/previews, and final reports/logs copied under `/app/output/evidence`; raw pass logs may remain under `/app/work`. `sources` gives an existing real path, nonempty page/section/line locator, and the specific claim or edit supported. `changes` records substantive before/after content and reasons. `build` reports observed—not assumed—commands, tools, versions, pass states, and warnings. `uncertainty` contains specific gaps or decisions requiring confirmation. Original case-specific `output_contract` fields always take precedence over these supplemental fields and retain their types.
 
+## Worked synthetic source-to-delivery example
+
+`examples/synthetic_case/` contains a complete, explicitly synthetic task: `task.md`, `notes.md`, `case.json`, `main.tex`, and `result.json`. The notes supply $y_A=20$ and $y_B=26$ arbitrary units; the LaTeX and structured result derive $(26-20)/20\times100\%=30\%$ and map each value/formula to exact source lines. The example demonstrates an editable artifact, source locators, generated-change records, and complete contract fields.
+
+Its status is intentionally `partial` and `build.status=not_run`: no TeX compilation or visual inspection is claimed. Do not copy its values or conclusions into real work. To verify the example itself:
+
+```bash
+python3 /skills/weekly-skill/scripts/latex_audit.py \
+  --root /skills/weekly-skill/examples/synthetic_case \
+  --main main.tex --output /app/work/synthetic-example-audit.json
+python3 /skills/weekly-skill/scripts/contract_audit.py \
+  --case /skills/weekly-skill/examples/synthetic_case/case.json \
+  --result /skills/weekly-skill/examples/synthetic_case/result.json \
+  --output-root /skills/weekly-skill/examples/synthetic_case \
+  --report /app/work/synthetic-example-contract.json
+```
+
+Both are expected to complete with zero errors/warnings for this synthetic fixture. This is not an official case, a prepared answer, or evidence of real compilation.
+
 ## Synthetic minimal example
 
 The files `examples/minimal/main.tex` and `examples/minimal/refs.bib` are synthetic documentation inputs, not official cases or scientific evidence. Copy them to a writable directory before auditing or compiling:

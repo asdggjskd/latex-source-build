@@ -1,0 +1,36 @@
+{
+  "case_id": "synthetic-source-map-001",
+  "document": "main.tex",
+  "findings": [
+    "Under the synthetic notes, changing from 20 to 26 arbitrary units gives a relative increase of 30%."
+  ],
+  "status": "partial",
+  "artifacts": [
+    {"path": "main.tex", "role": "editable_latex_source"}
+  ],
+  "sources": [
+    {"path": "notes.md", "line": 2, "claim": "The synthetic baseline is y_A = 20 arbitrary units."},
+    {"path": "notes.md", "line": 3, "claim": "The synthetic comparison is y_B = 26 arbitrary units."},
+    {"path": "notes.md", "line": 4, "claim": "The requested relative increase is (y_B-y_A)/y_A × 100%, yielding 30%."}
+  ],
+  "changes": [
+    {
+      "file": "main.tex",
+      "location": "entire generated document",
+      "before": null,
+      "after": "A complete synthetic two-value table and source-derived relative-increase equation.",
+      "reason": "Synthetic task requirements",
+      "sources": ["notes.md:2", "notes.md:3", "notes.md:4"]
+    }
+  ],
+  "build": {
+    "status": "not_run",
+    "engine": null,
+    "commands": [],
+    "pdf": null,
+    "reason": "No TeX compilation was performed for this documentation fixture."
+  },
+  "uncertainty": [
+    "The editable source has not been compiled or visually inspected; status therefore remains partial."
+  ]
+}

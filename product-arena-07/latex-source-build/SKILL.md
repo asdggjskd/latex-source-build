@@ -32,6 +32,8 @@ Preserve equations and table values unless a correction is requested and support
 
 Save a usable editable checkpoint early. Also write an honest early `/app/output/result.json` with exact `case_id`, original contract fields, `status="partial"`, the current artifact, and specific unresolved uncertainty. Do not use fabricated zeroes or empty scientific claims merely to satisfy a type; complete the actual fields as evidence becomes available.
 
+`examples/synthetic_case/` provides a complete synthetic task, notes, editable `main.tex`, original `case.json`, and filled `result.json`. Use it as a structural example of line-level source mapping, derived arithmetic, artifact paths, and honest `partial`/`build=not_run` reporting when the contract shape is similar. Never copy its synthetic values or conclusions into a real case.
+
 ## 3. Audit and compile the delivery source
 
 Run the static audit when relevant:
